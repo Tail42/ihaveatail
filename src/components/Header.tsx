@@ -6,14 +6,26 @@ import Link from "next/link";
 export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   useEffect(()=> {
-    const handleScroll = () => {
-      if(window.scrollY > 50) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
+    // 收合時第二排導覽會讓 Header 變矮約 41px，瀏覽器的 scroll anchoring 會把 scrollY 拉回同樣距離。
+    // 若收合與展開用同一個門檻，scrollY 會在門檻兩側來回跳，造成 Header 不停收合／展開。
+    // 因此用兩個門檻（hysteresis），間距需大於 Header 的高度變化。
+    const COLLAPSE_AT = 80;
+    const EXPAND_AT = 20;
+    let ticking = false;
+
+    const update = () => {
+      ticking = false;
+      const y = window.scrollY;
+      setIsScrolled((prev) => (prev ? y > EXPAND_AT : y > COLLAPSE_AT));
     };
-    window.addEventListener('scroll', handleScroll);
+    const handleScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    };
+
+    update(); // 重新整理時若已在頁面中段，直接套用正確狀態
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {window.removeEventListener('scroll', handleScroll)}
   }, []);
 
@@ -44,7 +56,7 @@ export default function Header() {
             I have a Tail
           </p>
           <nav
-            className={`absolute flex items-center gap-6 transition-all duration-300 ${
+            className={`absolute flex items-center gap-6 whitespace-nowrap transition-all duration-300 ${
               isScrolled
                 ? 'opacity-100 translate-y-0 pointer-events-auto'
                 : 'opacity-0 pointer-events-none translate-y-2'
